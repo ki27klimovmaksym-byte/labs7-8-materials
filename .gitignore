@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.dart_tool/
+build/
+.output/
+.wrangler/
+.tanstack/
+.DS_Store
