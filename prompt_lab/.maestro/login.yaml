@@ -2,6 +2,9 @@ appId: com.example.prompt_lab
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible: "Prompt engineering · Flutter"
+    timeout: 45000
 - scrollUntilVisible:
     element:
       id: submit-login
