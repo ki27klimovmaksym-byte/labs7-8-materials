@@ -50,3 +50,14 @@ validator: (value) => value != null &&
 ## Межі демонстрації
 
 Демо показує інтерфейс і локальну валідацію, але не виконує справжню автентифікацію. Знімок застосунку підтверджує UI Flutter, але не є скриншотом сесії Copilot або Claude. Мережевий `UserProfileService` наведений як окремий приклад інтеграції, не викликається формою входу.
+
+## Перевірки форми входу (ЛР12)
+
+Логіка форми винесена в LoginCubit. DemoLoginRepository імітує лише перевірку введених даних.
+Сценарії Gherkin збережено в `docs/login.feature`, а початкову чернетку і промпт у `docs/`.
+
+1. Запустіть `flutter pub get`, `flutter analyze` і `flutter test`.
+2. Запустіть Android-емулятор і виконайте `flutter build apk --debug`.
+3. Встановіть APK командою `adb install -r build/app/outputs/flutter-apk/app-debug.apk`.
+4. Запустіть `maestro test .maestro/login.yaml`. Флоу перевіряє порожні поля, пароль із семи символів і успішну демоперевірку з вісьмома символами.
+5. Для GitHub Actions покладіть `.github/workflows/prompt-lab-tests.yml` у корінь репозиторію. Якщо Flutter-проєкт розміщений у підпапці, вкажіть її у workflow.
