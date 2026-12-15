@@ -1,0 +1,83 @@
+name: Prompt Lab tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  MAESTRO_CLI_NO_ANALYTICS: "1"
+  MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+
+jobs:
+  unit:
+    name: Unit and widget tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.6'
+      - run: flutter pub get
+        working-directory: prompt_lab
+      - run: flutter analyze
+        working-directory: prompt_lab
+      - run: flutter test --reporter expanded
+        working-directory: prompt_lab
+
+  e2e:
+    name: Maestro on Android
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.6'
+      - run: flutter pub get
+        working-directory: prompt_lab
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/maven-central-mirror.gradle" <<'GRADLE'
+          gradle.beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+              google()
+              gradlePluginPortal()
+            }
+          }
+          GRADLE
+      - run: flutter build apk --debug --target-platform android-x64
+        working-directory: prompt_lab
+      - name: Install Maestro
+        run: |
+          curl --fail --location --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0/maestro.zip -o "${RUNNER_TEMP}/maestro.zip"
+          unzip -q "${RUNNER_TEMP}/maestro.zip" -d "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/maestro/bin" >> "${GITHUB_PATH}"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r prompt_lab/build/app/outputs/flutter-apk/app-debug.apk
+            maestro test prompt_lab/.maestro/login.yaml --test-output-dir maestro-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-results
+          path: maestro-output/

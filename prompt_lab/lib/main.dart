@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'login/login_cubit.dart';
 import 'widgets/custom_dropdown.dart';
 
-void main() => runApp(const ProviderScope(child: PromptLabApp()));
-
-final loginBusyProvider = StateProvider<bool>((ref) => false);
+void main() => runApp(const PromptLabApp());
 
 class PromptLabApp extends StatelessWidget {
   const PromptLabApp({super.key});
@@ -17,19 +16,20 @@ class PromptLabApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff6658d3)),
       useMaterial3: true,
     ),
-    home: const PromptComparisonScreen(),
+    home: BlocProvider(
+      create: (_) => LoginCubit(const DemoLoginRepository()),
+      child: const PromptComparisonScreen(),
+    ),
   );
 }
 
-class PromptComparisonScreen extends ConsumerStatefulWidget {
+class PromptComparisonScreen extends StatefulWidget {
   const PromptComparisonScreen({super.key});
   @override
-  ConsumerState<PromptComparisonScreen> createState() =>
-      _PromptComparisonScreenState();
+  State<PromptComparisonScreen> createState() => _PromptComparisonScreenState();
 }
 
-class _PromptComparisonScreenState
-    extends ConsumerState<PromptComparisonScreen> {
+class _PromptComparisonScreenState extends State<PromptComparisonScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -217,69 +217,80 @@ class _PromptComparisonScreenState
               'Хороший промпт задає роль, контекст, вимоги та формат.',
             ),
             const SizedBox(height: 18),
-            TextFormField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Email',
-                prefixIcon: Icon(Icons.mail_outline),
-                border: OutlineInputBorder(),
+            Semantics(
+              identifier: 'login-email',
+              child: TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.mail_outline),
+                  border: OutlineInputBorder(),
+                ),
+                validator: LoginCubit.validateEmail,
               ),
-              validator: (v) =>
-                  v != null && RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)
-                  ? null
-                  : 'Введіть коректну email-адресу',
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _password,
-              obscureText: _obscure,
-              decoration: InputDecoration(
-                labelText: 'Пароль',
-                prefixIcon: const Icon(Icons.lock_outline),
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                  icon: Icon(
-                    _obscure ? Icons.visibility : Icons.visibility_off,
+            Semantics(
+              identifier: 'login-password',
+              child: TextFormField(
+                controller: _password,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: 'Пароль',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    icon: Icon(
+                      _obscure ? Icons.visibility : Icons.visibility_off,
+                    ),
                   ),
                 ),
+                validator: LoginCubit.validatePassword,
               ),
-              validator: (v) =>
-                  v != null && v.length >= 8 ? null : 'Щонайменше 8 символів',
             ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: ref.watch(loginBusyProvider)
-                    ? null
-                    : () async {
-                        if (!_formKey.currentState!.validate()) return;
-                        ref.read(loginBusyProvider.notifier).state = true;
-                        await Future<void>.delayed(
-                          const Duration(milliseconds: 450),
-                        );
-                        if (!context.mounted) return;
-                        ref.read(loginBusyProvider.notifier).state = false;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Демо: дані перевірено, автентифікація не підключена.',
-                            ),
-                          ),
-                        );
-                      },
-                icon: ref.watch(loginBusyProvider)
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.login),
-                label: Text(
-                  ref.watch(loginBusyProvider) ? 'Перевірка…' : 'Увійти',
-                ),
+              child: BlocConsumer<LoginCubit, LoginStatus>(
+                listener: (context, status) {
+                  final message = switch (status) {
+                    LoginStatus.verified =>
+                      'Демо: дані перевірено, автентифікація не підключена.',
+                    LoginStatus.serviceError => 'Не вдалося перевірити дані.',
+                    _ => null,
+                  };
+                  if (message != null) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(message)));
+                  }
+                },
+                builder: (context, status) {
+                  final busy = status == LoginStatus.pending;
+                  return Semantics(
+                    identifier: 'submit-login',
+                    child: FilledButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () {
+                              if (!_formKey.currentState!.validate()) return;
+                              context.read<LoginCubit>().submit(
+                                _email.text,
+                                _password.text,
+                              );
+                            },
+                      icon: busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.login),
+                      label: Text(busy ? 'Перевірка…' : 'Увійти'),
+                    ),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 12),

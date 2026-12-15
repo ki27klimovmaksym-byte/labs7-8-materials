@@ -1,0 +1,41 @@
+appId: com.example.prompt_lab
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Prompt engineering · Flutter"
+    timeout: 45000
+- scrollUntilVisible:
+    element:
+      id: submit-login
+    direction: DOWN
+- tapOn:
+    id: submit-login
+- assertVisible: "Введіть коректну email-адресу"
+- assertVisible: "Щонайменше 8 символів"
+- takeScreenshot: maestro-login-empty
+- tapOn:
+    id: login-email
+- inputText: learner@example.test
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: login-password
+    direction: DOWN
+- tapOn:
+    id: login-password
+- inputText: "1234567"
+- hideKeyboard
+- tapOn:
+    id: submit-login
+- assertVisible: "Щонайменше 8 символів"
+- takeScreenshot: maestro-login-seven
+- tapOn:
+    id: login-password
+- eraseText: 7
+- inputText: "12345678"
+- hideKeyboard
+- tapOn:
+    id: submit-login
+- assertVisible: "Демо: дані перевірено, автентифікація не підключена."
+- takeScreenshot: maestro-login-verified
